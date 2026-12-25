@@ -116,15 +116,25 @@ async def fetch_btc_klines():
             url = url_template.format(after) if after else url_template.format('')
             req = urllib.request.Request(url)
             req.add_header('User-Agent', 'Mozilla/5.0')
-            with urllib.request.urlopen(req, timeout=15) as response:
-                data = json.loads(response.read().decode())
-                candles = data.get('data', [])
-                if not candles:
+            req.add_header('Accept-Encoding', 'identity')
+            data = None
+            for attempt in range(3):
+                try:
+                    with urllib.request.urlopen(req, timeout=20) as response:
+                        raw = response.read()
+                    data = json.loads(raw.decode())
                     break
-                all_candles.extend(candles)
-                after = candles[-1][0]
-                if len(all_candles) >= 1440:
-                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    time.sleep(2 * (attempt + 1))
+            candles = data.get('data', [])
+            if not candles:
+                break
+            all_candles.extend(candles)
+            after = candles[-1][0]
+            if len(all_candles) >= 1440:
+                break
 
         all_candles.reverse()
         BTC_KLINES = all_candles[:1440]
