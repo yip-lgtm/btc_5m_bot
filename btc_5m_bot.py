@@ -908,14 +908,14 @@ async def run_trading_cycle():
 
 DAILY_SUMMARY_FILE = '/tmp/btc_5m_daily_summary.json'
 
-def get_daily_summary(force_new=False):
+def get_daily_summary(force_new=False, target_date=None):
     """Generate daily trading summary. Returns dict with daily stats.
     force_new=True generates summary for current day regardless of last send."""
     if not os.path.exists(TRADES_LOG):
         return None
 
     try:
-        today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+        today = target_date or datetime.now(timezone.utc).strftime('%Y-%m-%d')
         trades = []
         with open(TRADES_LOG) as f:
             for line in f:
@@ -975,6 +975,87 @@ def get_daily_summary(force_new=False):
         print(f"[DAILY] Error: {e}")
         return None
 
+
+def calibration_report():
+    """Walk-forward calibration from the settlement log.
+
+    Buckets settled signals by predicted probability p_hat and compares
+    realised win rate against average p_hat and average entry price q
+    (q = p_hat - edge). Recommends MIN_PROB / MIN_EDGE only when there is
+    enough settled data; never changes parameters by itself.
+    """
+    settled = []
+    try:
+        if os.path.exists(TRADES_LOG):
+            with open(TRADES_LOG) as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    t = json.loads(line)
+                    if t.get('result') in ('WIN', 'LOSS') and t.get('p_hat') is not None:
+                        settled.append(t)
+    except Exception as e:
+        return f"\n\n🎯 <b>Calibration</b>\nLog read error: {e}"
+
+    lines = ["", "🎯 <b>Calibration (settlement log)</b>"]
+    if not settled:
+        lines.append("Settled signals: 0 — no calibration yet.")
+        lines.append(f"Keep MIN_PROB={MIN_PROB:.2f}, MIN_EDGE={MIN_EDGE:.3f} until data arrives.")
+        return "\n".join(lines)
+
+    buckets = [(0.35, 0.45), (0.45, 0.55), (0.55, 0.65), (0.65, 0.75), (0.75, 1.01)]
+    rows = []
+    for lo, hi in buckets:
+        b = [t for t in settled if lo <= t['p_hat'] < hi]
+        if not b:
+            rows.append((lo, hi, 0, None, None, None))
+            continue
+        n = len(b)
+        avg_p = sum(t['p_hat'] for t in b) / n
+        avg_q = sum(t['p_hat'] - t.get('edge', 0) for t in b) / n
+        wr = sum(1 for t in b if t['result'] == 'WIN') / n
+        rows.append((lo, hi, n, avg_p, avg_q, wr))
+        lines.append(
+            f"p̂ {lo:.2f}–{hi:.2f}: n={n}, avg p̂={avg_p:.3f}, "
+            f"avg q={avg_q:.3f}, WR={wr*100:.1f}% (gap {wr-avg_p:+.3f})"
+        )
+
+    total = len(settled)
+    overall_wr = sum(1 for t in settled if t['result'] == 'WIN') / total
+    overall_p = sum(t['p_hat'] for t in settled) / total
+    overall_q = sum(t['p_hat'] - t.get('edge', 0) for t in settled) / total
+    lines.append(
+        f"Overall: n={total}, avg p̂={overall_p:.3f}, avg q={overall_q:.3f}, "
+        f"WR={overall_wr*100:.1f}%"
+    )
+
+    # Recommendation: needs >=30 settled overall and >=10 in a bucket.
+    # A bucket only earns a lower MIN_PROB if its realised WR beats its
+    # average entry price by at least 2 points.
+    if total < 30:
+        lines.append(
+            f"Recommendation: insufficient data ({total}/30 settled). "
+            f"Keep MIN_PROB={MIN_PROB:.2f}, MIN_EDGE={MIN_EDGE:.3f}; do not tune yet."
+        )
+    else:
+        good = [r for r in rows if r[2] >= 10 and r[5] is not None and r[5] > r[4] + 0.02]
+        if good:
+            rec_prob = max(0.35, min(r[0] for r in good))
+            lines.append(
+                f"Recommendation: buckets from p̂>={rec_prob:.2f} beat entry price; "
+                f"consider MIN_PROB={rec_prob:.2f}, keep MIN_EDGE={MIN_EDGE:.3f}. "
+                "Apply manually after review — not auto-applied."
+            )
+        else:
+            lines.append(
+                "Recommendation: no bucket beats its entry price by 2+ points. "
+                f"Raise MIN_EDGE above {MIN_EDGE:.3f} or pause signals; "
+                "do not lower MIN_PROB. Not auto-applied."
+            )
+    return "\n".join(lines)
+
+
 async def send_eod_summary():
     """DISABLED - Use send_daily_summary_if_new at 00:00 UTC instead"""
     return False
@@ -1015,6 +1096,7 @@ async def send_daily_summary_if_new():
     if summary['worst'] and summary['worst'] != summary['best']:
         msg += f"\nWorst: {summary['worst']['direction']} ${summary['worst']['pnl']:+.2f} @ {summary['worst']['time'][11:16]}"
 
+    msg += calibration_report()
     await send_telegram(msg)
 
     # Mark as sent
