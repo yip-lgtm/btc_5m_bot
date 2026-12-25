@@ -1,0 +1,72 @@
+{
+  "candles": 13000,
+  "from": "2026-11-10T09:05:00+00:00",
+  "to": "2026-12-25T12:20:00+00:00",
+  "train_window": 1440,
+  "params": {
+    "STATE_WINDOW": 4,
+    "ATR_MULT": 0.8,
+    "VOL_MULT": 0.6,
+    "MIN_PROB": 0.5,
+    "MIN_EDGE": 0.005
+  },
+  "results": [
+    {
+      "q": 0.5,
+      "signals": 446,
+      "wins": 227,
+      "win_rate": 0.509,
+      "pnl_usd": 10.0,
+      "max_drawdown_usd": 20.0,
+      "avg_p": 0.616,
+      "by_direction": {
+        "UP": {
+          "signals": 198,
+          "win_rate": 0.5051
+        },
+        "DOWN": {
+          "signals": 248,
+          "win_rate": 0.5121
+        }
+      }
+    },
+    {
+      "q": 0.52,
+      "signals": 446,
+      "wins": 227,
+      "win_rate": 0.509,
+      "pnl_usd": -8.5,
+      "max_drawdown_usd": 21.31,
+      "avg_p": 0.616,
+      "by_direction": {
+        "UP": {
+          "signals": 198,
+          "win_rate": 0.5051
+        },
+        "DOWN": {
+          "signals": 248,
+          "win_rate": 0.5121
+        }
+      }
+    },
+    {
+      "q": 0.55,
+      "signals": 446,
+      "wins": 227,
+      "win_rate": 0.509,
+      "pnl_usd": -33.73,
+      "max_drawdown_usd": 35.23,
+      "avg_p": 0.616,
+      "by_direction": {
+        "UP": {
+          "signals": 198,
+          "win_rate": 0.5051
+        },
+        "DOWN": {
+          "signals": 248,
+          "win_rate": 0.5121
+        }
+      }
+    }
+  ]
+}

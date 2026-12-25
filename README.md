@@ -52,6 +52,17 @@ python3 btc_5m_bot.py  # one cycle
 Signals are printed and, if Telegram is configured, sent as alerts for manual
 review. The bot places no orders.
 
+## Backtest (walk-forward, Nov 10 – Dec 25, 2026)
+Walk-forward backtest of the exact signal logic the exact signal logic on 13,000 OKX BTC-USDT 5-minute candles: each signal used only the previous 1,440 candles to build its Markov matrix, with the bot's live parameters (state window 4, ATR multiplier 0.8, volume multiplier 0.6, minimum probability 0.50, minimum edge 0.005, UP $0.50 / DOWN $1.50 sizing, counter-trend and recent-loss filters). Historical Polymarket implied prices are not available, so entry price q is modelled at three levels. Dynamic threshold relaxation was not simulated.
+
+| Entry price q | Signals | Win rate | PnL | Max drawdown |
+|---|---:|---:|---:|---:|
+| 0.50 | 446 | 50.9% | +$10.00 | $20.00 |
+| 0.52 | 446 | 50.9% | −$8.50 | $21.31 |
+| 0.55 | 446 | 50.9% | −$33.73 | $35.23 |
+
+The honest read: average predicted probability was 0.616 but realised win rate was 50.9% — the model is badly overconfident, and after any realistic spread the edge disappears. That calibration failure is exactly why the bot runs in dry-run mode and why the next step is calibration reporting before any live use. Reproduce with `python3 backtest_btc_5m.py` (public OKX data, no key needed); results in `backtest-results.json`.
+
 ## Disclosures
 
 - The original bot is the author's pre-existing personal research.

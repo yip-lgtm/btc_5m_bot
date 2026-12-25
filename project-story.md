@@ -21,6 +21,17 @@ The published edition cannot place trades: live order execution and all credenti
 
 **Disclosures:** the original bot is my pre-existing personal research. Built for this competition: the sanitized public edition (live order execution, wallet/private-key handling and hardcoded credentials removed), the runner script cleanup, and this write-up. AI tools assisted with code, analysis and writing; I reviewed the methods and can explain them. No real account balances, credentials or private financial information are included. This is an educational/experimental project, not financial advice; past signal performance does not guarantee future results.
 
+## Backtest (walk-forward, Nov 10 – Dec 25, 2026)
+I backtested the exact signal logic on 13,000 OKX BTC-USDT 5-minute candles: each signal used only the previous 1,440 candles to build its Markov matrix, with the bot's live parameters (state window 4, ATR multiplier 0.8, volume multiplier 0.6, minimum probability 0.50, minimum edge 0.005, UP $0.50 / DOWN $1.50 sizing, counter-trend and recent-loss filters). Historical Polymarket implied prices are not available, so entry price q is modelled at three levels. Dynamic threshold relaxation was not simulated.
+
+| Entry price q | Signals | Win rate | PnL | Max drawdown |
+|---|---:|---:|---:|---:|
+| 0.50 | 446 | 50.9% | +$10.00 | $20.00 |
+| 0.52 | 446 | 50.9% | −$8.50 | $21.31 |
+| 0.55 | 446 | 50.9% | −$33.73 | $35.23 |
+
+The honest read: average predicted probability was 0.616 but realised win rate was 50.9% — the model is badly overconfident, and after any realistic spread the edge disappears. That calibration failure is exactly why the bot runs in dry-run mode and why the next step is calibration reporting before any live use. The backtest script and results are in the repo so anyone can reproduce this.
+
 ## Challenges we ran into
 - **Noise vs signal:** unfiltered streak statistics are dominated by quiet periods. ATR and volume filtering helped, but thresholds that are too strict mean the bot never speaks — hence gradual relaxation with hard floors.
 - **The market is usually right:** implied prices already contain the crowd's information, so genuine edge is rare and small. The edge threshold is the whole game; lowering it to force signals destroys the point.
