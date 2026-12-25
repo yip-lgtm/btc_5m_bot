@@ -71,9 +71,10 @@ GAMMA_API = "https://gamma-api.polymarket.com"
 
 # State
 # State files for persistence across script restarts
-STATE_FILE = '/tmp/btc_5m_state.json'
-CONFIG_FILE = '/tmp/btc_5m_config.json'
-RELAX_FILE = '/tmp/btc_5m_relax.json'  # Persist relax state across restarts
+os.makedirs('data', exist_ok=True)
+STATE_FILE = 'data/btc_5m_state.json'
+CONFIG_FILE = 'data/btc_5m_config.json'
+RELAX_FILE = 'data/btc_5m_relax.json'  # Persist relax state across restarts
 BTC_KLINES = []
 TRANSITION_MATRIX = {}
 STATE_HISTORY = []
@@ -84,8 +85,8 @@ LAST_TRADE_DATE = None
 PAUSED_TODAY = False
 
 # Files
-STATE_FILE = "/tmp/btc_5m_state_v3.json"
-CONFIG_FILE = "/tmp/btc_5m_config_v3.json"
+STATE_FILE = "data/btc_5m_state_v3.json"
+CONFIG_FILE = "data/btc_5m_config_v3.json"
 
 def get_current_window_ts():
     return (int(time.time()) // 300) * 300
@@ -280,8 +281,8 @@ def load_state():
     except:
         pass
 
-TRADES_LOG = '/tmp/btc_5m_trades.jsonl'  # Persistent trade log
-STATS_FILE = '/tmp/btc_5m_stats.json'   # Cumulative stats
+TRADES_LOG = 'data/btc_5m_trades.jsonl'  # Persistent trade log
+STATS_FILE = 'data/btc_5m_stats.json'   # Cumulative stats
 
 def log_pending_trade(market, direction, prob_continue, edge, position_size):
     """Log a pending trade to the trades file"""
@@ -906,7 +907,7 @@ async def run_trading_cycle():
 
     return {'cycle': CYCLE_COUNT, 'state': state, 'prob': prob_continue, 'signal': signal_active}
 
-DAILY_SUMMARY_FILE = '/tmp/btc_5m_daily_summary.json'
+DAILY_SUMMARY_FILE = 'data/btc_5m_daily_summary.json'
 
 def get_daily_summary(force_new=False, target_date=None):
     """Generate daily trading summary. Returns dict with daily stats.
