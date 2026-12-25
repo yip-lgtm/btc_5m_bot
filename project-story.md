@@ -1,47 +1,43 @@
 ## Inspiration
-Retail and prop-firm traders increasingly copy one trade across many funded accounts. It feels diversified, but it is the opposite: one stop-loss hits every account simultaneously, and the weakest account's drawdown buffer decides survival. Add payout consistency rules (for example, the best day must stay under roughly 50% of total profit) and a trader can "win" their way into a blocked payout or a blown account without ever seeing the aggregate risk. Existing tools show signals and PnL; almost none show concentration. Drawdown Guardian exists to make that hidden risk visible *before* entry.
+Five-minute BTC up/down markets move fast and are priced by the crowd in real time. I wanted to know whether simple, explainable statistics — how often a candle-direction streak has historically continued — could disagree with the market price often enough to matter, and to build a system that only speaks up when that disagreement is real. Just as important: a bot that fires constantly is a liability, so the project is as much about filters, risk caps and honest self-tracking as it is about prediction.
 
 ## What it does
-Drawdown Guardian is a risk guardrail with three checks:
+BTC 5m Bot is a dry-run (signal-only) bot for BTC 5-minute up/down prediction markets:
 
-1. **Copied-trade concentration check** — enter how many accounts a trade is copied to, the risk per account and the weakest account's remaining drawdown buffer. It returns a traffic light (green/amber/red), the true aggregate bet size, and how many consecutive stop-losses the weakest account survives.
-2. **Consistency check** — best-day share of total profit versus a typical 50% payout limit.
-3. **Evidence-based skipping** — a walk-forward backtest over 13,859 signals (8 strategies × 4 futures instruments) comparing take-all, random skipping, a Thompson-sampling bandit filter, greedy variants and a static two-strategy rule, net of trading costs.
+1. Fetches up to 1,440 BTC 5-minute candles from the OKX public API.
+2. Builds a Markov transition matrix over candle-direction streak states, using only candles whose ATR(14) and volume clear fractions of their rolling averages, so quiet noise does not dilute the statistics.
+3. Fetches the next 5-minute market from the Polymarket Gamma API and computes edge Δ = p̂ − q, where p̂ is the Markov continuation probability and q is the market's implied price.
+4. Signals only when probability, edge, ATR and volume checks all pass, plus counter-trend and recent-loss filters that veto signals fighting a strong move or repeating a losing direction.
+5. Applies hard risk caps: small maximum position, direction-aware sizing (the historically weaker direction gets half size), a daily loss limit, and an automatic pause after consecutive losses.
+6. Logs every signal and settles it against the actual market outcome, tracking cumulative win rate and PnL by direction, with Telegram alerts for manual review. If no signal fires for a long time, thresholds relax gradually within fixed floors.
 
-Results on the evaluation window (11,088 out-of-sample signals, $5/trade cost, $100 nominal risk):
-
-| Policy | Take rate | Net PnL | Max drawdown |
-|---|---:|---:|---:|
-| Take every signal | 100% | −$56,144 | $57,341 |
-| Random skipping (same take rate) | 32.0% | −$17,359 | $19,636 |
-| Bandit filter (Thompson sampling) | 32.0% | −$6,371 | $11,403 |
-| Greedy + forgetting decay | 26.6% | −$379 | $5,930 |
-| Static rule: only 2 proven strategies | 32.4% | +$3,988 | $9,236 |
-
-The bandit cut losses by about $49.8k versus taking everything and beat random skipping at the same take rate — the filter carries real signal (one losing strategy's losses fell from −$21,663 to −$1,065). But it did **not** beat the simple static rule: exploration cost ate the edge. The product therefore recommends the static rule today and keeps the bandit in shadow mode. Reporting that negative result honestly, instead of cherry-picking the best variant, is a deliberate design choice.
+The published edition cannot place trades: live order execution and all credentials were removed, and Telegram settings are read from environment variables.
 
 ## How we built it
-- A live signal engine I run in dry-run (signal-only) mode for BTC 5-minute up/down markets: it fetches BTC 5m candles from a public exchange API, builds a Markov transition matrix over candle-direction streak states filtered by ATR(14) and volume, compares the model probability p̂ against the prediction market's implied price q, and only signals when the edge Δ = p̂ − q clears a threshold, with counter-trend and recent-loss filters, hard risk caps (small max position, daily loss limit, pause after consecutive losses), and automatic settlement tracking of every signal. Watching this bot relax its own filters when no signal fired for a while is what motivated the guardrail: forcing trades is how concentration accidents happen. A sanitized dry-run edition of the bot is published with the submission: live order execution, wallet/private-key handling and all hardcoded credentials were removed, and Telegram settings are read from environment variables.
-- Strategy backtest log (13,859 signals, Oct–Dec 2026, 5-minute signals, triple-barrier exits: +1.5R target / −1R stop / time exit) generated by my own strategy research pipeline.
-- Bandit prototype in Python (NumPy/Pandas): arm = strategy × instrument (32 arms), Normal posterior over net R (win rate alone misleads with asymmetric payoffs), Thompson sampling / greedy / decay variants, walk-forward with no lookahead, 20 seeds for stochastic policies.
-- Built for this competition: a public, anonymized demo page with the concentration + consistency calculator and the results table, using simulated numbers only, plus this write-up and packaging.
+- Python (asyncio, urllib) with no heavy dependencies: OKX public candles API for market data, Polymarket Gamma API for implied prices, Telegram Bot API for alerts.
+- The Markov state is the recent streak pattern; transition counts are rebuilt each cycle from filtered history, so the model adapts as the regime changes instead of freezing yesterday's statistics.
+- Settlement is asynchronous: pending signals are checked after their window closes and marked win/loss from the market's final prices, with expired/archived handling for markets that disappear from the API.
+- State, configuration and relaxation progress persist to disk so restarts do not reset the bot's memory or its risk counters.
 
-**Disclosures:** the strategy backtest log, bandit prototype and results are pre-existing personal research from before this challenge; the anonymized demo, calculator and submission materials were created for this competition. AI tools assisted with code, analysis and writing; I reviewed the methods and results and can explain them. No real account balances, credentials or private financial information are included — demo inputs are simulated and backtest figures are aggregate research results. This is an educational/experimental project, not financial advice; backtest results do not guarantee future returns, and the bandit runs in shadow mode only and places no trades.
+**Disclosures:** the original bot is my pre-existing personal research. Built for this competition: the sanitized public edition (live order execution, wallet/private-key handling and hardcoded credentials removed), the runner script cleanup, and this write-up. AI tools assisted with code, analysis and writing; I reviewed the methods and can explain them. No real account balances, credentials or private financial information are included. This is an educational/experimental project, not financial advice; past signal performance does not guarantee future results.
 
 ## Challenges we ran into
-- **Costs dominate:** gross PnL was positive (+$8,311) but net of $5/trade it was −$60,984 across the full log. Signal density, not signal count, is the binding constraint.
-- **Exploration vs exploitation:** the bandit must pay to learn which arms are bad, and regimes shift while it learns. Session-context arms (128) fragmented the data and performed worse.
-- **Missing data:** five of thirteen strategies have no backtest trades yet, so the bandit cannot learn them — live paper (shadow) data is required before any live use.
+- **Noise vs signal:** unfiltered streak statistics are dominated by quiet periods. ATR and volume filtering helped, but thresholds that are too strict mean the bot never speaks — hence gradual relaxation with hard floors.
+- **The market is usually right:** implied prices already contain the crowd's information, so genuine edge is rare and small. The edge threshold is the whole game; lowering it to force signals destroys the point.
+- **Asymmetry by direction:** up and down signals historically performed differently, so sizing and loss filters are direction-aware rather than one-size-fits-all.
+- **Operational reality:** markets expire, APIs drop old slugs, and processes restart. Settlement, persistence and duplicate-signal checks took as much work as the model itself.
+- **Secrets hygiene:** an earlier private version hardcoded credentials. The public edition reads everything from environment variables, and exposed tokens were revoked — a lesson learned the hard way.
 
 ## Accomplishments that we're proud of
-- Proved skipping has measurable value: bandit ≫ take-all and ≫ random skipping at equal take rate.
-- Identified that only 2 of 8 tested strategies survive costs, and quantified per-arm posteriors.
-- Translated abstract concentration risk into one traffic light a beginner understands in seconds.
+- A complete loop — data, model, filters, edge check, risk caps, alerts, settlement, self-tracking — in one explainable Python file.
+- The bot knows when to stay silent: most cycles end with a reasoned "no signal", not a forced trade.
+- Every signal is settled and scored, so performance claims come from the bot's own log, not cherry-picked screenshots.
 
 ## What we learned
-A simple rule you understand beats a clever model you cannot yet validate. The most valuable output of the ML experiment was a decision: do not deploy it live yet. Knowing when *not* to use the AI is part of the product.
+Prediction is the easy part; discipline is the product. Filters, position caps, loss pauses and honest settlement tracking matter more than a cleverer model, and a probability estimate is only useful when compared against the price you would actually pay.
 
-## What's next for Drawdown Guardian
-- Live shadow mode: log every signal's arm, context, decision and paper outcome for 2–4 weeks against the static rule, covering the 5 unrecorded strategies.
-- Real context features (volatility regime, session, dollar direction) with hierarchical priors instead of hard arm splitting.
-- Reward shaping with drawdown-buffer and consistency penalties, and "how many accounts to copy to" as an explicit action the guardian can recommend.
+## What's next for BTC 5m Bot
+- Longer shadow-mode evaluation with calibration reporting (does p̂ = 0.6 actually win 60% of the time?).
+- Richer context features (volatility regime, session, funding) with hierarchical smoothing instead of hard state splitting.
+- A small dashboard for signal history, calibration and filter pass rates.
+- Stricter relaxation policy: evidence-based floors instead of time-based easing.
