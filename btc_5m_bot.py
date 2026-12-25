@@ -833,26 +833,25 @@ async def run_trading_cycle():
 
     if signal_active and not is_duplicate:
         # High-priority alert format
-        msg = f"""🚨🚨🚨 <b>SIGNAL NOW!</b> 🚨🚨🚨
+        msg = f"""BTC 5m Cycle #{CYCLE_COUNT}
 
-📊 <b>BTC 5m Cycle #{CYCLE_COUNT}</b>
+🔹 State: {state} (n={state_n})
+🔹 Last Dir: {last_dir}
+🔹 p̂: {prob_continue:.3f}
 
-🔹 State: <code>{state}</code> (n={state_n})
-🔹 Last Dir: <b>{last_dir}</b>
-🔹 p̂: <code>{prob_continue:.3f}</code>
+📊 Filters:
+🔸 ATR: {current_atr:.2f} {'✅' if passes_atr else '❌'} (need >{atr_avg*ATR_MULT:.2f})
+🔸 Vol: {current_vol:.4f} {'✅' if passes_vol else '❌'} (need >{vol_avg*VOL_MULT:.4f})
+🔸 State n: {state_n} {'✅' if state_n >= 2 else '❌'} (need >=2)
 
-📊 <b>Filters:</b>
-🔸 ATR: <code>{current_atr:.2f}</code> {'✅' if passes_atr else '❌'} (need &gt;{atr_avg*ATR_MULT:.2f})
-🔸 Vol: <code>{current_vol:.4f}</code> {'✅' if passes_vol else '❌'} (need &gt;{vol_avg*VOL_MULT:.4f})
+📈 Market: {market['question']}
+🔹 YES: {market['yes_price']:.3f} / NO: {market['no_price']:.3f}
 
-📈 <b>Market:</b> {market['question']}
-🔹 YES: <code>{market['yes_price']:.3f}</code> / NO: <code>{market['no_price']:.3f}</code>
-
-📐 <b>Signal:</b> q={q:.3f}, Δ={edge:.3f}
-🔸 Result: <b>{direction if signal_active else 'NONE'}</b>
+📐 Signal: q={q:.3f}, Δ={edge:.3f}
+🔸 Result: {direction if signal_active else 'NONE'}
 🔸 Reason: {reason}
 
-⏰ <code>btc-updown-5m-{next_window}</code>"""
+⏰ {market.get('slug', f'btc-updown-5m-{next_window}')}"""
 
         if DRY_RUN and signal_active:
             # Manual trading mode - clear actionable signal
@@ -868,14 +867,6 @@ async def run_trading_cycle():
                 # DOWN signals more accurate (60.3% WR) - bigger size
                 position_size = min(MAX_POSITION, 1.50)  # $1.50 base
 
-            msg += f"\n\n📱 <b>MANUAL TRADE</b>"
-            msg += f"\n🔹 <b>Action: Buy {outcome} @ {entry_price:.3f}</b>"
-            msg += f"\n🔹 Sizing: ${position_size:.2f}"
-            msg += f"\n🔹 Market ends: ~5 min"
-            msg += f"\n🔹 Target: Win → +${position_size:.2f} (R:R 1:2)"
-            msg += f"\n🔹 Risk: -${position_size:.2f}"
-            msg += f"\n🔹 R:R: 1:2 (binary)"
-            msg += f"\n\n⏰ <code>{market.get('slug', 'btc-updown-5m')}</code>"
         elif not DRY_RUN and signal_active:
             # LIVE TRADING - execute if signal active
             trade_result = await execute_live_trade(market, direction, prob_continue, edge, q, msg)
