@@ -37,7 +37,7 @@ The honest read: average predicted probability was 0.616 but realised win rate w
 - **The market is usually right:** implied prices already contain the crowd's information, so genuine edge is rare and small. The edge threshold is the whole game; lowering it to force signals destroys the point.
 - **Asymmetry by direction:** up and down signals historically performed differently, so sizing and loss filters are direction-aware rather than one-size-fits-all.
 - **Operational reality:** markets expire, APIs drop old slugs, and processes restart. Settlement, persistence and duplicate-signal checks took as much work as the model itself.
-- **Secrets hygiene:** an earlier private version hardcoded credentials. The public edition reads everything from environment variables, and exposed tokens were revoked — a lesson learned the hard way.
+- **Secrets hygiene:** an earlier private version hardcoded credentials. The public edition reads everything from environment variables, and any exposed credential must be treated as compromised and rotated — a lesson learned the hard way.
 
 ## Accomplishments that we're proud of
 - A complete loop — data, model, filters, edge check, risk caps, alerts, settlement, self-tracking — in one explainable Python file.

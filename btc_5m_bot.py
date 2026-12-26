@@ -1090,8 +1090,8 @@ async def send_daily_summary_if_new():
         pass
 
     today = summary['date']
-    if last_sent_date == today and summary['completed'] == 0:
-        return False  # Already sent empty summary for today
+    if last_sent_date == today:
+        return False  # Daily summary already sent for this date; once per day only
 
     # Format message
     msg = (
