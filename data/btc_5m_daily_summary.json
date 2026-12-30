@@ -1,0 +1,21 @@
+{
+  "last_sent_date": "2026-12-29",
+  "summary": {
+    "date": "2026-12-29",
+    "total": 0,
+    "completed": 0,
+    "pending": 0,
+    "wins": 0,
+    "losses": 0,
+    "wr": 0,
+    "pnl": 0,
+    "up_count": 0,
+    "up_wins": 0,
+    "up_pnl": 0,
+    "down_count": 0,
+    "down_wins": 0,
+    "down_pnl": 0,
+    "best": null,
+    "worst": null
+  }
+}
